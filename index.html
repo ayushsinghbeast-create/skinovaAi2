@@ -1,0 +1,286 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SkinovaAI - Demo App</title>
+  <style>
+    :root {
+      --blue:#1e88e5; --blue-600:#1565c0; --bg:#f5fbff; --card:#ffffff;
+    }
+    body{ margin:0; font-family:Inter,Arial,Helvetica,sans-serif; background:var(--bg); color:#222;}
+    /* Login */
+    #loginBox { max-width:360px; margin:60px auto; background:var(--card); padding:26px; border-radius:12px; box-shadow:0 6px 20px rgba(16,24,40,0.08); text-align:center;}
+    input, select, textarea { width:100%; padding:10px; margin:8px 0; border-radius:8px; border:1px solid #e6eefb; font-size:15px;}
+    button{ background:var(--blue); color:#fff; border:none; padding:10px 14px; border-radius:8px; cursor:pointer;}
+    button.secondary{ background:#eee; color:#333; }
+    .small{ font-size:13px; color:#666;}
+    /* App layout */
+    .app-wrap{ display:flex; height:100vh; }
+    .sidebar{ width:250px; background:var(--blue); color:#fff; padding:20px; box-sizing:border-box; }
+    .logo{ font-weight:700; font-size:22px; text-align:center; margin-bottom:18px;}
+    .menu li{ list-style:none; padding:10px; margin:8px 0; background:rgba(255,255,255,0.08); border-radius:8px; cursor:pointer;}
+    .menu li:hover{ background:rgba(255,255,255,0.12); }
+    .coming{ font-size:11px; background:#ffeb3b; color:#222; padding:2px 6px; border-radius:6px; margin-left:8px; }
+    .main{ flex:1; padding:28px; overflow:auto; }
+    .card{ background:var(--card); border-radius:12px; box-shadow:0 6px 20px rgba(16,24,40,0.06); padding:18px; max-width:900px; }
+    .row{ display:flex; gap:16px; }
+    .col{ flex:1; }
+    .success{ color:green; }
+    .error{ color:red; }
+    .small-muted{ font-size:13px; color:#666; }
+    .center{ text-align:center; }
+    .field-row{ display:flex; gap:10px; }
+    @media(max-width:800px){ .app-wrap{ flex-direction:column } .sidebar{ width:100%; } .main{ padding:16px; } .row{ flex-direction:column; } #loginBox{ margin:20px; } }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN / SIGNUP -->
+<div id="loginScreen">
+  <div id="loginBox" class="card">
+    <h2 style="color:var(--blue)">Welcome to SkinovaAI</h2>
+    <div id="loginArea">
+      <input id="loginEmail" placeholder="Email" type="email" />
+      <input id="loginPassword" placeholder="Password" type="password" />
+      <button onclick="doLogin()">Login</button>
+      <p class="small">No account? <a href="#" onclick="showSignup()">Register here</a></p>
+      <p id="loginMsg" class="small-muted"></p>
+    </div>
+
+    <div id="signupArea" style="display:none">
+      <input id="signupName" placeholder="Full name" />
+      <input id="signupEmail" placeholder="Email" type="email" />
+      <input id="signupPassword" placeholder="Password" type="password" />
+      <button onclick="doSignup()">Create account</button>
+      <p class="small">Already have account? <a href="#" onclick="showLogin()">Login</a></p>
+      <p id="signupMsg" class="small-muted"></p>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="appScreen" style="display:none" class="app-wrap">
+  <div class="sidebar">
+    <div class="logo">SkinovaAI</div>
+    <ul class="menu">
+      <li onclick="navigate('onboarding')">Onboarding</li>
+      <li onclick="navigate('dashboard')">Dashboard</li>
+      <li>Skin Analyzer <span class="coming">Coming Soon</span></li>
+      <li>My Routine <span class="coming">Coming Soon</span></li>
+      <li>Product Marketplace <span class="coming">Coming Soon</span></li>
+      <li>Personalized Kit <span class="coming">Coming Soon</span></li>
+      <li>Skincare Academy <span class="coming">Coming Soon</span></li>
+      <li>Community Forum <span class="coming">Coming Soon</span></li>
+      <li>Consult an Expert <span class="coming">Coming Soon</span></li>
+      <li style="margin-top:18px;"><button onclick="logout()" class="secondary">Logout</button></li>
+    </ul>
+  </div>
+
+  <div class="main">
+    <div id="pageContent">
+      <div class="card center">
+        <h3>Welcome to SkinovaAI</h3>
+        <p class="small-muted">Complete onboarding to see your personalized dashboard.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- CONFIG ----------
+ Replace with your Apps Script web app URL (deployed)
+--------------------------------*/
+const API_URL = "https://script.google.com/macros/s/AKfycbwTaERBNDtYL-wT8DScPzMt8SL4L1lWZMF6FJ56Im78D6PfPFTVcg6w-2EYikkMsofTYw/exec"; // 
+
+/* ---------- Utility: call API ---------- */
+async function apiCall(action, payload = {}) {
+  const body = Object.assign({ action }, payload);
+  try {
+    const r = await fetch(API_URL, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(body)
+    });
+    return await r.json();
+  } catch (err) {
+    return { status: "error", message: err.toString() };
+  }
+}
+
+/* ---------- LOGIN / SIGNUP UI ---------- */
+function showSignup(){
+  document.getElementById('loginArea').style.display='none';
+  document.getElementById('signupArea').style.display='block';
+  document.getElementById('loginMsg').innerText='';
+}
+function showLogin(){
+  document.getElementById('loginArea').style.display='block';
+  document.getElementById('signupArea').style.display='none';
+  document.getElementById('signupMsg').innerText='';
+}
+
+async function doSignup(){
+  const name = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const password = document.getElementById('signupPassword').value;
+  const msg = document.getElementById('signupMsg');
+  msg.innerText = "Creating...";
+  const res = await apiCall('signup', { name, email, password });
+  if(res.status === "ok"){
+    msg.innerText = "Registered. Please login.";
+    setTimeout(()=>{ showLogin(); }, 1000);
+  } else {
+    msg.innerText = "Error: " + (res.message || "unknown");
+  }
+}
+
+async function doLogin(){
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const msg = document.getElementById('loginMsg');
+  msg.innerText = "Signing in...";
+  const res = await apiCall('login', { email, password });
+  if(res.status === "ok"){
+    // save session locally
+    localStorage.setItem('skinova_user', JSON.stringify({ email: res.email, name: res.name }));
+    showApp();
+    navigate('onboarding'); // open onboarding by default
+  } else {
+    msg.innerText = "Error: " + (res.message || "invalid");
+  }
+}
+
+/* ---------- APP UI ---------- */
+function showApp(){
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('appScreen').style.display='flex';
+}
+
+function logout(){
+  localStorage.removeItem('skinova_user');
+  location.reload();
+}
+
+function navigate(page){
+  const content = document.getElementById('pageContent');
+  if(page === 'onboarding'){
+    content.innerHTML = `
+      <div class="card">
+        <h3>Onboarding — Quick 2-min setup</h3>
+        <div class="row">
+          <div class="col">
+            <label class="small-muted">Age</label>
+            <input id="ob_age" type="number" placeholder="Age" />
+            <label class="small-muted">Location</label>
+            <input id="ob_location" placeholder="City, Country" />
+            <label class="small-muted">Primary concerns (comma separated)</label>
+            <input id="ob_conc" placeholder="Acne, Pigmentation..." />
+          </div>
+          <div class="col">
+            <label class="small-muted">Sleep hours (avg)</label>
+            <input id="ob_sleep" type="number" value="7" />
+            <label class="small-muted">Water intake (L/day)</label>
+            <input id="ob_water" type="number" step="0.1" value="2" />
+            <label class="small-muted">Diet quality (1-10)</label>
+            <input id="ob_diet" type="number" min="1" max="10" value="6" />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <button onclick="submitOnboarding()">Save Onboarding</button>
+          <p id="onboardMsg" class="small-muted"></p>
+        </div>
+      </div>`;
+  } else if(page === 'dashboard'){
+    // fetch and show dashboard
+    content.innerHTML = `<div class="card center"><h3>Loading Dashboard...</h3></div>`;
+    loadDashboard();
+  } else {
+    content.innerHTML = `<div class="card center"><h3>Coming Soon</h3><p class="small-muted">This feature is under development.</p></div>`;
+  }
+}
+
+/* ---------- ONBOARDING ---------- */
+async function submitOnboarding(){
+  const user = JSON.parse(localStorage.getItem('skinova_user') || "{}");
+  if(!user.email) return alert("Missing session");
+  const payload = {
+    email: user.email,
+    age: document.getElementById('ob_age').value,
+    location: document.getElementById('ob_location').value,
+    concerns: document.getElementById('ob_conc').value,
+    sleep_hours: Number(document.getElementById('ob_sleep').value),
+    water_intake: Number(document.getElementById('ob_water').value),
+    diet_quality: Number(document.getElementById('ob_diet').value),
+    stress_level: 5, exercise_freq: 3, screen_time: 5, pollution: 5, skin_type: ""
+  };
+  document.getElementById('onboardMsg').innerText = "Saving...";
+  const res = await apiCall('save_onboarding', payload);
+  if(res.status === "ok"){
+    document.getElementById('onboardMsg').innerText = "Saved! Estimated skin score: " + res.skin_score;
+    setTimeout(()=>navigate('dashboard'), 800);
+  } else {
+    document.getElementById('onboardMsg').innerText = "Error: " + (res.message || "try again");
+  }
+}
+
+/* ---------- DASHBOARD ---------- */
+async function loadDashboard(){
+  const user = JSON.parse(localStorage.getItem('skinova_user') || "{}");
+  if(!user.email) return alert("Missing session");
+  const res = await apiCall('get_dashboard', { email: user.email });
+  if(res.status !== "ok"){
+    document.getElementById('pageContent').innerHTML = `<div class="card center"><h3>Error loading dashboard</h3><p>${res.message||""}</p></div>`;
+    return;
+  }
+
+  const onboard = res.onboard;
+  const lastAnalysis = res.lastAnalysis;
+  const score = onboard && onboard.length>0 ? onboard[13] : (lastAnalysis? lastAnalysis[4] : "N/A");
+  const scoreDisplay = score || "N/A";
+
+  document.getElementById('pageContent').innerHTML = `
+    <div class="card">
+      <h3>Dashboard</h3>
+      <p class="small-muted">Welcome, ${user.name || ""}</p>
+      <div class="row" style="margin-top:12px">
+        <div class="col card">
+          <h4>Skin Score</h4>
+          <h1 style="color:var(--blue)">${scoreDisplay}/100</h1>
+          <p class="small-muted">Estimated from your onboarding data</p>
+        </div>
+        <div class="col card">
+          <h4>Quick Recommendations</h4>
+          <ul id="recommendations">
+            <li>Drink 2-3 L water daily</li>
+            <li>Use SPF daily</li>
+            <li>Maintain 7-8 hours sleep</li>
+          </ul>
+        </div>
+      </div>
+
+      <div style="margin-top:16px">
+        <h4>Latest Analysis</h4>
+        ${ lastAnalysis ? `
+          <div class="card">
+            <p><strong>Analysis:</strong> ${lastAnalysis[3]}</p>
+            <p><strong>Score:</strong> ${lastAnalysis[4]}</p>
+            <p><a href="${lastAnalysis[2]}" target="_blank">View uploaded image</a></p>
+          </div>
+        ` : `<p class="small-muted">No image analysis yet.</p>` }
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- on load: see if logged in ---------- */
+(function init(){
+  const user = localStorage.getItem('skinova_user');
+  if(user) {
+    showApp();
+    navigate('dashboard');
+  }
+})();
+</script>
+</body>
+</html>
